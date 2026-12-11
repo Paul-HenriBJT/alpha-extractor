@@ -1,7 +1,11 @@
 // Alpha Extract: the Extractor. Everything the algorithm does is in these files.
-export type { Candidate, Feedback, Item, Model, Pick, Source, SourceKind } from './types.ts'
+//   connect.ts and connectors/   how sources are read, and the one shape every post takes
+//   select.ts                    which posts are candidates: plain rules
+//   rank.ts                      how the model is asked, and the limits code applies to its answer
+//   extract.ts                   the two steps in one call
+export type { Candidate, Feedback, Item, Model, Pick, Source } from './types.ts'
 export { extract } from './extract.ts'
-export type { Alpha, Post } from './extract.ts'
+export type { Alpha, Extraction, Post } from './extract.ts'
 export {
   buildPrompt,
   parsePicks,
@@ -13,8 +17,10 @@ export {
   FEEDBACK_MEMORY,
   RANK_ATTEMPTS,
 } from './rank.ts'
-export { selectCandidates, MAX_CANDIDATES, WINDOW_HOURS, WIDE_WINDOW_HOURS, MIN_POOL, FRESH_HOURS } from './select.ts'
-export { checkSource, clean, discoverFeed, lookupXUsers, parseFeed, readFeed, readReddit, readSource, readXAccount } from './read.ts'
-export type { CheckResult, XUser } from './read.ts'
+export { select, selectCandidates, MAX_CANDIDATES, WINDOW_HOURS, WIDE_WINDOW_HOURS, MIN_POOL, FRESH_HOURS } from './select.ts'
+export type { Selection } from './select.ts'
+export { readAll, readContext, recognise } from './connect.ts'
+export type { CheckResult, Connector, ReadContext, ReadResult } from './connect.ts'
+export { BUILT_IN, checkSource, readSource } from './connectors/index.ts'
 export { PACKS, DEFAULT_PACKS, defaultFocus, packSources } from './packs.ts'
 export type { Pack } from './packs.ts'

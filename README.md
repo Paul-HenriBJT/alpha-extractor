@@ -6,21 +6,26 @@ Every other feed algorithm is coded to maximise the time you spend. This one is 
 
 You can read every line of it here. You can also run it yourself, with your own model key.
 
-## What the algorithm does
+## How it works, in short
 
-One run has three steps. Each is one short file.
+Two things matter in a feed algorithm: what data goes in, and how it is sorted. Both are small enough here to state in full.
 
-1. **Read** ([src/read.ts](src/read.ts)). It reads your sources: any site with a feed, newsletters, Hacker News, and X accounts through the official X API. Subreddits are supported, but Reddit often refuses reads that come without an account.
-2. **Select** ([src/select.ts](src/select.ts)). It takes the posts of the last 24 hours that you were not shown before, newest first, at most 220. On a thin day, with fewer than 15 posts, it looks back 72 hours.
-3. **Rank** ([src/rank.ts](src/rank.ts)). A language model reads those posts with your focus and your last 30 Keep and Skip answers. It is told to keep at most 10, only posts it scores 50 or more out of 100, and to write a Why line for each: one sentence under 22 words.
+**What goes in.** From each source, a post is 5 fields: an id, a title, a link, the start of the text, and the time. Nothing else: no likes, no views, no votes. From you: your focus, your Keep and Skip answers, and what you were already shown.
 
-That is all of it. No engagement signal goes in: no clicks, no time on page, no streaks. The only inputs are your sources, your focus, and your own Keep and Skip.
+**How it is sorted.** In two steps.
 
-The exact instruction the model gets is `buildPrompt` in [src/rank.ts](src/rank.ts). To see it filled in with today's posts, without calling a model:
+1. **Select**, with plain rules and no model: the posts of the last 24 hours that you were not shown before, newest first, at most 220.
+2. **Rank**: a language model reads those posts with your focus and your answers, and scores the ones it would keep. Code then holds the limits: a score of 50 or more, highest first, at most 10.
+
+The full explanation, with the exact instruction the model gets, is in **[ALGORITHM.md](ALGORITHM.md)**. A test checks that page against the code.
+
+You do not have to take the page's word either. After any run:
 
 ```bash
-./extract run --prompt
+./extract explain
 ```
+
+prints what went in, what was kept with which score, and what was cut.
 
 ## Run it yourself
 
@@ -56,11 +61,13 @@ Not in AI or startups? Start with no pack and bring your own sources:
 | `./extract remove <name>` | Removes a source you added |
 | `./extract focus "..."` | Says what counts as alpha for you |
 | `./extract sources` and `./extract packs` | Lists your sources, and the ready-made packs |
+| `./extract connectors` | Lists the kinds of source it can read, and what it takes from each |
 | `./extract run` | Reads, ranks, writes today's Digest |
-| `./extract run --prompt` | Shows what the model would be asked, and stops |
+| `./extract run --prompt` | Shows exactly what the model would be asked, and stops |
+| `./extract explain` | Shows what went into the last run, and what was kept or cut |
 | `./extract keep <n>` and `./extract skip <n>` | Your answer on item n of the last Digest |
 
-Your Extractor lives in two plain files in the folder you run from: `extractor.json` (focus, packs, sources) and `.extractor/state.json` (what it read and kept, and your answers).
+Your Extractor lives in plain files in the folder you run from: `extractor.json` (focus, packs, sources) and `.extractor/` (what it read and kept, your answers, and the record of the last run).
 
 For a Digest every morning, schedule it. With cron, at 07:00:
 
@@ -80,15 +87,23 @@ The model that ranks is yours to choose. Put the settings in your shell, or in a
 | A model on your own machine, with Ollama | `OPENAI_BASE_URL=http://localhost:11434/v1` and `EXTRACTOR_MODEL=<a model you pulled>` |
 | Any other OpenAI-style API | `OPENAI_BASE_URL`, `OPENAI_API_KEY` and `EXTRACTOR_MODEL` |
 
-### X accounts
+## Connect any source
 
-X accounts are read through the official X API with your own token: set `X_BEARER_TOKEN`. X bills each post read, so each account is read at most once in 20 hours. Without a token, X accounts are skipped and everything else still runs.
+Every source is read through a connector, and every connector returns posts in the same 5 fields. So a new source never changes how posts are sorted.
+
+- **Paste it.** Sites with a feed, Hacker News, X accounts and subreddits are built in.
+- **A JSON address.** Most public APIs, with a few lines in `extractor.json` and no code.
+- **Anything else.** A connector is one object in one file, about 50 lines. [examples/github-releases.ts](examples/github-releases.ts) is a complete one.
+
+The interface and the rules a connector must respect are in **[CONNECTORS.md](CONNECTORS.md)**.
+
+X accounts are read through the official X API with your own token, in `X_BEARER_TOKEN`. X bills each post read. Without a token, X accounts are skipped and everything else still runs.
 
 ## The hosted version
 
 [alpha-extract.nanocorp.app](https://alpha-extract.nanocorp.app) runs this same code for you. You set it up in a minute or two, it reads every morning, and the Digest arrives by email at 07:00 UTC.
 
-What the hosted version adds is around the algorithm, not in it: a database in place of the two files, one shared read of each source for everyone who follows it, and the email. It ranks with Gemini 3.6 Flash.
+What the hosted version adds is around the algorithm, not in it. The differences are listed at the end of [ALGORITHM.md](ALGORITHM.md).
 
 It is free today. The plan is a small fee for hosting later, and premium sources after that.
 
@@ -98,7 +113,7 @@ It is free today. The plan is a small fee for hosting later, and premium sources
 npm test
 ```
 
-The tests run the real command against a feed and a model served from your own machine. They need no key and no outside network.
+The tests run the real command against a feed, an API and a model served from your own machine. They need no key and no outside network.
 
 ## Licence
 

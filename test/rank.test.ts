@@ -65,6 +65,31 @@ test('parsePicks drops bad picks, keeps each post once and never more than the l
   assert.equal(parsePicks(JSON.stringify({ picks: many }), 30)!.length, MAX_KEPT)
 })
 
+test('the code, not the model, holds the bar at 50 and sorts by score', () => {
+  const picks = [
+    { i: 0, score: 55, why: 'Third.' },
+    { i: 1, score: 49, why: 'Under the bar.' },
+    { i: 2, score: 91, why: 'First.' },
+    { i: 3, score: 70, why: 'Second, said first.' },
+    { i: 4, score: 70, why: 'Second, said after.' },
+    { i: 5, why: 'No score.' },
+  ]
+  assert.deepEqual(
+    parsePicks(JSON.stringify({ picks }), 6)!.map((p) => [p.i, p.score]),
+    [
+      [2, 91],
+      [3, 70],
+      [4, 70],
+      [0, 55],
+    ],
+  )
+  // Nothing cleared the bar: that is a valid, empty answer.
+  assert.deepEqual(parsePicks('{"picks":[{"i":0,"score":10,"why":"Weak."}]}', 3), [])
+  assert.deepEqual(parsePicks('{"picks":[]}', 3), [])
+  // Picks with no score at all: the model ignored the format, so the answer is refused.
+  assert.equal(parsePicks('{"picks":[{"i":0,"why":"a"},{"i":1,"why":"b"}]}', 3), null)
+})
+
 test('rank tries again after a bad answer and after a failed call', async () => {
   const waits: number[] = []
   let calls = 0

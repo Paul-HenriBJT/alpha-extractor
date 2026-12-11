@@ -50,21 +50,35 @@ function parseJson(text: string): unknown {
   }
 }
 
-// Reads the model's answer. Returns null when it is not the JSON we asked for.
-// Drops picks that point at no post, clamps scores to 0-100, keeps each post once, at most MAX_KEPT.
+// Reads the model's answer and applies the rules that do not depend on the model.
+// Returns null when the answer is not the JSON we asked for, so the ranking is tried again.
+//
+// The rules, in order:
+//   1. a pick must point at a post in the list, with a number for score and a text for why
+//   2. the score is rounded and held between 0 and 100
+//   3. a pick scoring under MIN_SCORE is dropped
+//   4. each post is kept once: its first pick wins
+//   5. picks are sorted by score, highest first; equal scores keep the model's order
+//   6. at most MAX_KEPT are kept
 export function parsePicks(text: string, count: number): Pick[] | null {
   try {
     const parsed = parseJson(text) as { picks?: unknown }
     const raw = (Array.isArray(parsed) ? parsed : (parsed.picks ?? [])) as any[]
-    const picks: Pick[] = raw
-      .filter((p) => Number.isInteger(p.i) && p.i >= 0 && p.i < count && typeof p.why === 'string')
-      .map((p) => ({
+    const valid = raw.filter((p) => p && Number.isInteger(p.i) && p.i >= 0 && p.i < count && typeof p.why === 'string')
+    const scored = valid.filter((p) => p.score !== null && p.score !== '' && Number.isFinite(Number(p.score)))
+    // Picks with no score at all mean the model ignored the format. Do not guess: ask again.
+    if (valid.length > 0 && scored.length === 0) return null
+    const seen = new Set<number>()
+    return scored
+      .map((p): Pick => ({
         i: p.i,
-        score: Math.max(0, Math.min(100, Math.round(Number(p.score) || 0))),
+        score: Math.max(0, Math.min(100, Math.round(Number(p.score)))),
         why: String(p.why).trim().replace(/!+/g, '.'),
       }))
-    const seen = new Set<number>()
-    return picks.filter((p) => (seen.has(p.i) ? false : (seen.add(p.i), true))).slice(0, MAX_KEPT)
+      .filter((p) => p.score >= MIN_SCORE)
+      .filter((p) => (seen.has(p.i) ? false : (seen.add(p.i), true)))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, MAX_KEPT)
   } catch {
     return null
   }
@@ -76,7 +90,12 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 export async function rank(
   model: Model,
   input: { focus: string; feedback: Feedback[]; candidates: Candidate[] },
-  opts: { attempts?: number; wait?: (ms: number) => Promise<void> } = {},
+  opts: {
+    attempts?: number
+    wait?: (ms: number) => Promise<void>
+    // Called with each raw answer of the model, so a run can keep a record of it.
+    onAnswer?: (text: string) => void
+  } = {},
 ): Promise<Pick[]> {
   const attempts = opts.attempts ?? RANK_ATTEMPTS
   const wait = opts.wait ?? sleep
@@ -92,6 +111,7 @@ export async function rank(
       last = `call: ${String(err instanceof Error ? err.message : err).slice(0, 200)}`
       continue
     }
+    opts.onAnswer?.(text)
     const picks = parsePicks(text, input.candidates.length)
     if (picks) return picks
     last = `parse: ${text.slice(0, 120)}`
