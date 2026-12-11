@@ -1,0 +1,3 @@
+#!/bin/sh
+# Runs the Extractor from the folder you are in. Your extractor.json and Digest stay in that folder.
+exec node --experimental-strip-types --disable-warning=ExperimentalWarning "$(dirname "$0")/src/cli.ts" "$@"
