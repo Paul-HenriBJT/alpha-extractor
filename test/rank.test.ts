@@ -124,3 +124,40 @@ test('rank does not retry a setup problem', async () => {
   await assert.rejects(rank(model, { focus: 'f', feedback: [], candidates }, { wait: async () => {} }), ModelSetupError)
   assert.equal(calls, 1)
 })
+
+test('a personal pick limit applies both to the prompt and the validated result', async () => {
+  const posts = Array.from({ length: 60 }, () => candidates[0])
+  const raw = JSON.stringify({ picks: posts.map((_, i) => ({ i, score: i + 41, why: 'Useful.' })) })
+  for (const limit of [1, 6, 17, 50, 51, 2.5, 0]) {
+    const expected = [51, 2.5, 0].includes(limit) ? MAX_KEPT : limit
+    const list = await rank(async ({system}) => {
+      assert.ok(system.includes(`at most ${expected} picks`))
+      return raw
+    }, { focus: '', feedback: [], candidates: posts, limit }, {attempts: 1})
+    assert.equal(list.length, expected)
+    assert.equal(list[0].i, 59)
+    assert.ok(list.every(p => p.score >= 50))
+  }
+})
+
+test('a malformed response cannot silently produce an empty edition', () => {
+  for(const answer of [null,{},false,'empty',{explanation:'Incomplete'},{picks:'none'},{picks:null},{picks:[null]}, {picks:[{i:0,score:true,why:'Example'}]}, {picks:[{i:0,score:90,why:'  '}]}]){
+    assert.equal(parsePicks(JSON.stringify(answer),3),null)
+  }
+  assert.deepEqual(parsePicks('[]',3),[])
+  assert.deepEqual(parsePicks('{"picks":[]}',3),[])
+})
+
+test('recover the final complete ranking after a schema example, prose and braces inside a reason',()=>{
+  const picks=[{i:1,score:89,why:'A "release" with {braces} in the title.'}]
+  const answer='Expected {"picks":[]} but here is my selection.\n'+JSON.stringify({picks})+'\nDone.'
+  assert.deepEqual(parsePicks(answer,3),picks)
+  assert.equal(parsePicks('{"picks":[{"i":1,',3),null)
+})
+
+test('rank retries incomplete JSON objects and accepts a deliberate quiet day',async()=>{
+  const answers=['{"explanation":"Incomplete."}','{"picks":[]}']
+  const picks=await rank(async()=>answers.shift()!,{focus:'f',feedback:[],candidates},{wait:async()=>{}})
+  assert.deepEqual(picks,[])
+  assert.equal(answers.length,0)
+})

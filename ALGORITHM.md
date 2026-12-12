@@ -11,12 +11,12 @@ The numbers, the instruction and the example on this page are checked against th
 
 Most feeds are sorted by a guess of what will keep you there. Their goal is your time.
 
-This algorithm has the opposite goal: the most alpha for the least reading. So it is built to keep very little. At most 10 posts a day, each with one line saying why. A day with nothing kept is a correct result, not a failure.
+This algorithm has the opposite goal: the most alpha for the least reading. So it is built to keep very little. The default is up to 10 posts a day, each with one line saying why. A day with nothing kept is a correct result, not a failure.
 
 ## One run, start to end
 
 ```
-your sources ──read──▶ posts ──select──▶ candidates ──rank──▶ at most 10 posts, each with a why
+your sources ──read──▶ posts ──select──▶ candidates ──rank──▶ up to your limit, each with a why
  connectors         5 fields each    plain rules         the model judges,
                                       no model            the code sets the limits
 ```
@@ -27,7 +27,7 @@ your sources ──read──▶ posts ──select──▶ candidates ──ra
 
 ## 1. What data goes in
 
-### From a source: a post is 5 fields
+### The five fields used for ranking and selection
 
 Whatever the source is, its connector must hand back each post in one shape ([src/types.ts](src/types.ts)). These 5 fields are all the algorithm knows about the outside world.
 
@@ -38,6 +38,8 @@ Whatever the source is, its connector must hand back each post in one shape ([sr
 | `url` | The link | You. The model never sees it |
 | `snippet` | The start of the text, markup removed, at most 400 characters (600 for X) | The model sees its first 220 characters |
 | `published` | When it was published | The select step. The model never sees it |
+
+The optional `readerText` field carries plain text for reading on the website. It stays outside the ranking prompt.
 
 There is no field for likes, reposts, views, votes, comment counts or follower counts. A connector cannot pass them on, because there is nowhere to put them.
 
@@ -120,9 +122,9 @@ That is everything the model sees. It does not see the links, the dates, who you
 3. A pick scoring under 50 is dropped.
 4. Each post is kept once.
 5. Picks are sorted by score, highest first. Equal scores keep the model's order.
-6. At most 10 are kept.
+6. At most 10 are kept by default. A personal feed can choose a limit from 1 to 50. The same limit goes into the ranking prompt and the final cut.
 
-If the answer cannot be read, the ranking is tried up to 4 times in all. Then the run fails with an error. It never falls back to a guess.
+An explicit empty list is a valid quiet day. A missing list or a nonempty list with no usable picks triggers a retry. If the answer cannot be read, the ranking is tried up to 4 times in all. Then the run fails with an error. It never falls back to a guess.
 
 ### Who decides what
 
@@ -132,7 +134,7 @@ If the answer cannot be read, the ranking is tried up to 4 times in all. Then th
 | Which posts are alpha, and their score | The model, reading the instruction, your focus and your answers |
 | The bar a post must clear | Code: a score of 50 |
 | The order of the Digest | Code: by score, highest first |
-| How many posts at most | Code: 10 |
+| How many posts at most | 10 by default, adjustable from 1 to 50 |
 | The words of the Why line | The model. Code cuts it at 220 characters and removes exclamation marks |
 | Two sources carrying the same story | The model. It is told to cut duplicates, and no code checks it |
 
@@ -146,16 +148,24 @@ When you answer Keep or Skip, the title of that post joins the list the model is
 
 That is all learning means here. No model is trained on you, no profile is computed, no weights are stored, and nothing you do reaches another reader's Extractor. Your answers steer the model's judgement. They do not guarantee a result.
 
-## 3. What it does not do
+## 3. How Highlights weighs value against reading effort
+
+[reading.ts](src/reading.ts) is the same selector used by the web feed. It estimates a card’s reading cost from its title and explanation at 200 words per minute, rounded up to whole seconds. It leaves out the time spent on the linked article.
+
+For Highlights, the allowance is two thirds of the total estimated effort, rounded down, with enough room to consider the first pick. A 0/1 knapsack search maximises the sum of predicted relevance scores within that allowance. Ties favour lower effort, then earlier ranks. The original order is preserved. An unscored archive keeps its editorial priority.
+
+The score is a prediction. The word count is an estimate. Neither comes from watching how long someone stays on the site. The full ranked list remains available.
+
+## 4. What it does not do
 
 - **It takes no engagement data.** No likes, views, votes or comment counts, from any source.
 - **It has no ads, no paid placement and no boosted source.**
-- **It does not optimise for your time.** Nothing in the ranking counts opens, clicks, sessions or minutes.
+- **It ignores time on site.** Opens, clicks and scrolling do not influence ranking.
 - **It does not use other readers.** Your Extractor never sees what anyone else kept or skipped.
 - **It does not read the articles.** The model judges on the title and the start of the text. A misleading title can mislead it.
 - **It does not check facts.** It ranks what your sources publish.
 
-## 4. Limits worth knowing
+## 5. Limits worth knowing
 
 - **The same input can give a different Digest.** A language model is not exact. Run it twice and one or two posts may differ.
 - **The model can be wrong.** It can keep something weak or cut something good. Keep and Skip are how you correct it.
@@ -163,13 +173,14 @@ That is all learning means here. No model is trained on you, no profile is compu
 - **Busy days favour the newest.** See step 1: past 220 posts, the oldest are not looked at.
 - **It is only as good as your sources.** It finds the alpha in what you connect. It does not go looking elsewhere.
 
-## 5. The numbers
+## 6. The numbers
 
 Every limit is a named constant in the code.
 
 | What | Value | Constant | File |
 | --- | --- | --- | --- |
-| Most posts in one Digest | 10 | `MAX_KEPT` | src/rank.ts |
+| Highest custom pick limit | 50 | `MAX_PICK_LIMIT` | src/rank.ts |
+| Most posts in one Digest by default | 10 | `MAX_KEPT` | src/rank.ts |
 | Score a post needs to be kept | 50 | `MIN_SCORE` | src/rank.ts |
 | Most words in a Why line, as asked of the model | 22 | `WHY_MAX_WORDS` | src/rank.ts |
 | Keep and Skip answers the model is shown | 30 | `FEEDBACK_MEMORY` | src/rank.ts |
@@ -180,7 +191,7 @@ Every limit is a named constant in the code.
 | Fewer posts than this makes a day thin | 15 | `MIN_POOL` | src/select.ts |
 | A paid source is read at most once in this many hours | 20 | `FRESH_HOURS` | src/select.ts |
 
-## 6. Check it yourself
+## 7. Check it yourself
 
 You do not have to trust this page.
 
@@ -196,14 +207,14 @@ prints the exact words the model would be sent today, without calling a model.
 
 prints the record of your last run: how many sources were read, how many posts were in the window, how many went to the model, what was kept with which score, and what was cut. The exact words sent and the model's raw answer are saved in `.extractor/last-run.json`.
 
-The steps are three short files: [src/select.ts](src/select.ts), [src/rank.ts](src/rank.ts) and [src/extract.ts](src/extract.ts).
+The main steps are in [src/select.ts](src/select.ts), [src/rank.ts](src/rank.ts) and [src/extract.ts](src/extract.ts). Highlights lives in [src/reading.ts](src/reading.ts).
 
-## 7. The hosted version
+## 8. The hosted version
 
 [alpha-extract.nanocorp.app](https://alpha-extract.nanocorp.app) runs steps 1 and 2 with this same code. What differs is around them:
 
 - **The model.** It ranks with Gemini 3.6 Flash, at a temperature of 0.3.
-- **The schedule.** One run a day, for the Digest of 07:00 UTC, plus one run when you sign up.
+- **The schedule.** The first edition runs at setup. A daily job refreshes active feeds at 07:00 UTC.
 - **Shared reads.** Each source is read at most once in 20 hours, for everyone who follows it. Only the reading is shared. The ranking is yours alone.
 - **X accounts.** They are read with the service's own X token. At most 3,000 X posts a month go into one Extractor.
-- **Your email.** It is stored to send you the Digest. It is never part of what is ranked.
+- **Your email.** Only readers who opt in need to provide an email for delivery. It is never part of what is ranked.

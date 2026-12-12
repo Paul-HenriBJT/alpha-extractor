@@ -124,3 +124,7 @@ Your connectors are asked first when something is pasted. One of yours with the 
 ## The hosted version
 
 [alpha-extract.nanocorp.app](https://alpha-extract.nanocorp.app) reads sites with a feed, Hacker News, subreddits and X accounts today, with these same connectors.
+
+## Text for the web reader
+
+The X and Reddit connectors also return the post body when the API supplies it. RSS and Atom can return longer text from the feed. This optional `readerText` is capped at 50,000 characters per post. Only the original short snippet is used for ranking. The web reader displays the post text without loading a timeline or comments.

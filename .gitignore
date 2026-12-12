@@ -1,5 +1,7 @@
 node_modules
 .env
+.env.*
+.DS_Store
 # Your own Extractor and what it read. Remove these lines in your fork if you want to keep them in git.
 extractor.json
 .extractor/

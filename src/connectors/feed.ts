@@ -55,11 +55,15 @@ export function parseFeed(xml: string): { title: string; items: Item[] } | null 
     const date = text(e.pubDate ?? e.published ?? e.updated ?? e['dc:date'])
     const published = date ? new Date(date) : new Date(NaN)
     const body = text(e.description ?? e.summary ?? e.content ?? e['content:encoded'])
+    const article = text(e['content:encoded']) || text(e.content) || body
+    const readerText = clean(article.slice(0, 200000).replace(/<\/(?:p|div|li|h[1-6])>|<br\s*\/?>/gi, '\u001e'), 50000)
+      .split('\u001e').map(line => line.trim()).filter(Boolean).join('\n\n')
     items.push({
       guid: (text(e.guid ?? e.id) || url).slice(0, 500),
       title: t,
       url,
       snippet: clean(body, 400),
+      ...(readerText && (readerText.length > 400 || article !== body) ? { readerText } : {}),
       published,
     })
   }

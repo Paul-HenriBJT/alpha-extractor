@@ -1,38 +1,38 @@
-# Alpha Extract: the Extractor
+# Alpha Extract
 
-This is the algorithm behind [Alpha Extract](https://alpha-extract.nanocorp.app), in the open.
+**Maximise your alpha, not your screen time.**
 
-Every other feed algorithm is coded to maximise the time you spend. This one is coded for the opposite: the most alpha for the least reading. It reads the sources you choose, keeps at most 10 posts a day, and says why each one matters to you.
+Alpha is the useful information you take away from reading. [Alpha Extract](https://alpha-extract.nanocorp.app) builds a finite daily feed from sources you choose. This repository contains the selection rules, ranking prompt, feedback loop and Highlights algorithm. The code is available for inspection and [noncommercial use](LICENSE.md).
 
-You can read every line of it here. You can also run it yourself, with your own model key.
+[Try a public feed](https://alpha-extract.nanocorp.app/today) · [Read the algorithm](ALGORITHM.md) · [Add a source](CONNECTORS.md)
 
-## How it works, in short
+## Try Highlights with no API key
 
-Two things matter in a feed algorithm: what data goes in, and how it is sorted. Both are small enough here to state in full.
+With Node.js 22.6 or newer, run the following in a terminal.
 
-**What goes in.** From each source, a post is 5 fields: an id, a title, a link, the start of the text, and the time. Nothing else: no likes, no views, no votes. From you: your focus, your Keep and Skip answers, and what you were already shown.
-
-**How it is sorted.** In two steps.
-
-1. **Select**, with plain rules and no model: the posts of the last 24 hours that you were not shown before, newest first, at most 220.
-2. **Rank**: a language model reads those posts with your focus and your answers, and scores the ones it would keep. Code then holds the limits: a score of 50 or more, highest first, at most 10.
-
-The full explanation, with the exact instruction the model gets, is in **[ALGORITHM.md](ALGORITHM.md)**. A test checks that page against the code.
-
-You do not have to take the page's word either. After any run:
-
-```bash
-./extract explain
+```sh
+git clone https://github.com/Paul-HenriBJT/alpha-extractor.git
+cd alpha-extractor
+npm run demo
 ```
 
-prints what went in, what was kept with which score, and what was cut.
+The demo uses invented cards with fixed scores. Notice how two shorter posts can beat a single higher-scoring story. Change their titles, explanations or scores in [the example](examples/highlights.ts) and run it again. The selector uses only the words on each card to estimate reading effort.
+
+## How it works
+
+1. Choose your sources and describe a question you want the feed to answer.
+2. [Selection](src/select.ts) excludes posts already shown and takes up to 220 recent candidates.
+3. [Ranking](src/rank.ts) asks your model to score candidates against that question and your recent Keep and Skip choices. Code enforces the threshold, order and daily limit.
+4. [Highlights](src/reading.ts) maximises predicted relevance within a reading budget. The original ranked list stays intact.
+
+The model sees the title, source and snippet for each candidate. It also sees your focus and recent feedback titles. The algorithm never needs clicks, likes, dwell time or other readers’ behaviour. Your model provider receives the ranking inputs when you use a hosted model.
 
 ## Run it yourself
 
-You need Node.js 22.6 or newer, and a language model to rank with.
+Choose a [model](#the-model) and configure its credentials in your shell. Then run the CLI from the project folder.
 
 ```bash
-npm install
+npm ci
 ./extract init --pack ai,startups
 ./extract run
 ```
@@ -83,7 +83,7 @@ The model that ranks is yours to choose. Put the settings in your shell, or in a
 
 | Model | Settings |
 | --- | --- |
-| Claude (the default) | `ant auth login`, or set `ANTHROPIC_API_KEY`. It uses `claude-opus-5-5`. Set `EXTRACTOR_MODEL` to change it: `claude-haiku-5-5` costs far less per run. |
+| Claude (the default) | `ant auth login`, or set `ANTHROPIC_API_KEY`. Set `EXTRACTOR_MODEL` to a model available to your account. |
 | A model on your own machine, with Ollama | `OPENAI_BASE_URL=http://localhost:11434/v1` and `EXTRACTOR_MODEL=<a model you pulled>` |
 | Any other OpenAI-style API | `OPENAI_BASE_URL`, `OPENAI_API_KEY` and `EXTRACTOR_MODEL` |
 
@@ -101,11 +101,9 @@ X accounts are read through the official X API with your own token, in `X_BEARER
 
 ## The hosted version
 
-[alpha-extract.nanocorp.app](https://alpha-extract.nanocorp.app) runs this same code for you. You set it up in a minute or two, it reads every morning, and the Digest arrives by email at 07:00 UTC.
+[Build a personal feed](https://alpha-extract.nanocorp.app/start) to use the hosted Extractor. The web feed and optional daily email are free. [Premium](https://alpha-extract.nanocorp.app/premium) adds a distraction-free reader and linked TL;DRs. Both plans use the same ranking rules.
 
-What the hosted version adds is around the algorithm, not in it. The differences are listed at the end of [ALGORITHM.md](ALGORITHM.md).
-
-It is free today. The plan is a small fee for hosting later, and premium sources after that.
+The hosted application, account services and billing are maintained separately. See the [hosted service notes](ALGORITHM.md#8-the-hosted-version).
 
 ## Tests
 
@@ -117,6 +115,6 @@ The tests run the real command against a feed, an API and a model served from yo
 
 ## Licence
 
-The code is public under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). In short: you may read it, run it, change it and share it for any non-commercial purpose. A commercial use, such as selling it or running it as a paid service, needs a separate licence from us.
+The [PolyForm Noncommercial License 1.0.0](LICENSE.md) permits inspection, modification and sharing for noncommercial purposes under its terms. Commercial use requires a separate licence.
 
 Required Notice: Copyright 2026 Alpha Extract (https://alpha-extract.nanocorp.app)

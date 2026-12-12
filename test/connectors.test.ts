@@ -149,3 +149,22 @@ test('the JSON connector maps an answer with paths', () => {
   assert.deepEqual([items[1].guid, items[1].url], ['9', 'https://example.com/page'])
   assert.throws(() => mapJson(answer, { items: 'data.nothing', title: 'x' }, 'u'), /no list at "data.nothing"/)
 })
+
+test('RSS body is readable in paragraphs but only the summary goes to ranking', () => {
+  const xml = RSS.replace('</description>', '</description><content:encoded><![CDATA[<p>First paragraph.</p><p>Second.</p><script>noop()</script>]]></content:encoded>')
+  const item = parseFeed(xml)!.items[0]
+  assert.equal(item.snippet, 'Hello there .')
+  assert.equal(item.readerText, 'First paragraph.\n\nSecond.')
+})
+
+test('X can supply the full note to the web reader without changing the ranking snippet', async (t) => {
+  const { readXAccount } = await import('../src/connectors/x.ts')
+  const note = 'A long post.\n\n' + 'More to read. '.repeat(80).trim()
+  t.mock.method(globalThis, 'fetch', async () => Response.json({data: [
+    { id: '12', text: 'Short version…', note_tweet: { text: note }, created_at: '2026-12-11T08:00:00Z' },
+  ]}))
+  const [item] = await readXAccount({id:'1', username:'example'}, 'test', new Date())
+  assert.equal(item.readerText, note)
+  assert.equal(item.snippet.length, 600)
+  assert(item.title.length <= 140)
+})

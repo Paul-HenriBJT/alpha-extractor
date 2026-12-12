@@ -9,6 +9,7 @@
     "node": ">=22.6"
   },
   "scripts": {
+    "demo": "node --experimental-strip-types --disable-warning=ExperimentalWarning examples/highlights.ts",
     "cli": "node --experimental-strip-types --disable-warning=ExperimentalWarning src/cli.ts",
     "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test test/*.test.ts",
     "typecheck": "tsc --noEmit"

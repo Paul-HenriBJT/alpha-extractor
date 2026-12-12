@@ -12,6 +12,9 @@ export {
   rank,
   ModelSetupError,
   MAX_KEPT,
+  MAX_PICK_LIMIT,
+  isPickLimit,
+  pickLimit,
   MIN_SCORE,
   WHY_MAX_WORDS,
   FEEDBACK_MEMORY,
@@ -24,3 +27,4 @@ export type { CheckResult, Connector, ReadContext, ReadResult } from './connect.
 export { BUILT_IN, checkSource, readSource } from './connectors/index.ts'
 export { PACKS, DEFAULT_PACKS, defaultFocus, packSources } from './packs.ts'
 export type { Pack } from './packs.ts'
+export { fitReadingTime, highlightIndices, readingSeconds, WORDS_PER_MINUTE } from './reading.ts'

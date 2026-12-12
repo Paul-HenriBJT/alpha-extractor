@@ -19,6 +19,7 @@ export async function readReddit(name: string, feedUrl?: string | null): Promise
       title: clean(c.data.title, 220),
       url: `https://www.reddit.com${c.data.permalink}`,
       snippet: clean(c.data.selftext ?? '', 400),
+      readerText: String(c.data.selftext ?? '').trim().slice(0, 50000),
       published: new Date(c.data.created_utc * 1000),
     }))
   }

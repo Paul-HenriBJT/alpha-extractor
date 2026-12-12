@@ -25,13 +25,14 @@ export async function extract<T extends Post>(input: {
   focus: string
   feedback: Feedback[]
   posts: T[]
+  limit?: number
   shown?: (post: T) => boolean
   now?: Date
 }): Promise<Extraction<T>> {
   const selection = select(input.posts, { now: input.now, shown: input.shown })
   const { candidates } = selection
   if (candidates.length === 0) return { selection, alphas: [], prompt: null, answer: null }
-  const asked = { focus: input.focus, feedback: input.feedback, candidates }
+  const asked = { focus: input.focus, feedback: input.feedback, candidates, limit: input.limit }
   let answer: string | null = null
   const picks: Pick[] = await rank(input.model, asked, { onAnswer: (text) => (answer = text) })
   return {

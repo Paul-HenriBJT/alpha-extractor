@@ -27,12 +27,14 @@ export async function readXAccount(user: XUser, token: string, since: Date): Pro
   if (!res.ok) throw new Error(`X HTTP ${res.status}`)
   const body = await res.json()
   return (body?.data ?? []).map((t: any) => {
-    const full = clean(t.note_tweet?.text ?? t.text ?? '', 600)
+    const original = String(t.note_tweet?.text ?? t.text ?? '')
+    const full = clean(original, 600)
     return {
       guid: t.id,
       title: full.length > 140 ? `${full.slice(0, 137).trimEnd()}...` : full,
       url: `https://x.com/${user.username}/status/${t.id}`,
       snippet: full,
+      readerText: original.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').trim().slice(0, 50000),
       published: new Date(t.created_at),
     }
   })

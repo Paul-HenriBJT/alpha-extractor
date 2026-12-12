@@ -15,7 +15,7 @@ export type Source = {
 }
 
 // One post, in the one shape every connector returns.
-// These five fields are all the algorithm ever knows about the outside world.
+// The five required fields are all the algorithm uses.
 export type Item = {
   // Stable for this post inside its source, so it is never stored twice.
   guid: string
@@ -24,6 +24,8 @@ export type Item = {
   // The start of the text, with no markup. May be empty.
   snippet: string
   published: Date
+  // Optional source text for the web reader. Never used to build the model prompt.
+  readerText?: string
 }
 
 // What the ranking step sees of a post: three things, and nothing else.
