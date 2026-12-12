@@ -218,3 +218,7 @@ The main steps are in [src/select.ts](src/select.ts), [src/rank.ts](src/rank.ts)
 - **Shared reads.** Each source is read at most once in 20 hours, for everyone who follows it. Only the reading is shared. The ranking is yours alone.
 - **X accounts.** They are read with the service's own X token. At most 3,000 X posts a month go into one Extractor.
 - **Your email.** Only readers who opt in need to provide an email for delivery. It is never part of what is ranked.
+
+### If the ranking service is unavailable
+
+The hosted feed uses [rankHosted](src/hosted.ts) to make one last attempt with up to 80 recent candidates after the regular retries fail. If the service is still unavailable, it shows at most five recent items from distinct sources within your chosen limit. The explanation labels each as unranked. These entries share a placeholder floor score for storage. A valid result with zero picks stays empty.
